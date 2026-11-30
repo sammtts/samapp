@@ -27,12 +27,15 @@ class Bot extends Client {
     async init(token) {
         await commandHandler(this);
         await eventHandler(this);
-
         await this.login(token);
-        await sendCurrentSong(this);
-        await checkBattery(this);
-        setInterval(() => sendCurrentSong(this), 60 * 1000);
-        setInterval(() => checkBattery(this), 60 * 1000);
+
+        const radio = () => sendCurrentSong(this).catch(err => console.error(`[radio]`, err));
+        const battery = () => checkBattery(this).catch(err => console.error(`[battery]`, err));
+        
+        radio();
+        battery();
+        setInterval(radio, 60 * 1000);
+        setInterval(battery, 60 * 1000);
     }
 }
 
