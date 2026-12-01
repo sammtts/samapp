@@ -22,6 +22,7 @@ async function checkBattery(client) {
     }
 
     if (notified) return;
+    notified = true;
     
     try {
         const channel = client.channels.cache.get('1510533269970620426')
@@ -43,9 +44,8 @@ async function checkBattery(client) {
             content: '<@&1442024994543767653>',
             embeds: [charged ? embedBatteryCharged : embedBatteryLow]
         });
-
-        notified = true;
     } catch (err) {
+        notified = false;
         console.error('I couldn\'t send the battery warning.', err);
     }
 }
