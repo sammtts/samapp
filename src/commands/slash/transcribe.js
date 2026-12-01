@@ -9,6 +9,8 @@ const {
 const { ElevenLabsClient } = require('@elevenlabs/elevenlabs-js');
 require('dotenv').config();
 
+const transcriptions = new Map();
+
 function splitText(text, maxLength = 4096) {
     if (text.length <= maxLength) return [text];
 
@@ -26,6 +28,21 @@ function splitText(text, maxLength = 4096) {
 
     if (remaining.length > 0) chunks.push(remaining);
     return chunks;
+}
+
+function createEmbed(message, description, includeAuthor) {
+    const embed = new EmbedBuilder()
+        .setDescription(description)
+        .setColor('Blurple');
+
+    if (includeAuthor) {
+        embed.setAuthor({
+            name: message.author.username,
+            iconURL: message.author.displayAvatarURL(),
+        });
+    }
+
+    return embed;
 }
 
 module.exports = {
@@ -58,7 +75,26 @@ module.exports = {
 
         await interaction.deferReply({});
 
+        if (transcriptions.has(message.id)) {
+            console.log('Se usó una transcripción en caché.');
+
+            const chunks = splitText(transcriptions.get(message.id));
+
+            await interaction.editReply({
+                embeds: [createEmbed(message, chunks[0], true)]
+            });
+            
+            for (let i = 1; i < chunks.length; i++) {
+                await interaction.followUp({
+                    embeds: [createEmbed(message, chunks[i], false)],
+                });
+            }
+            
+            return;
+        }
+
         try {
+            console.log('Se llamó a ElevenLabs API.');
             const Client = new ElevenLabsClient();
 
             const response = await fetch(audioAttachment.url);
@@ -80,30 +116,18 @@ module.exports = {
             }
 
             const chunks = splitText(transcription.text);
-            const createEmbed = (description, includeAuthor) => {
-                const embed = new EmbedBuilder()
-                    .setDescription(description)
-                    .setColor('Blurple');
-
-                if (includeAuthor) {
-                    embed.setAuthor({
-                        name: message.author.username,
-                        iconURL: message.author.displayAvatarURL(),
-                    });
-                }
-
-                return embed;
-            };
 
             await interaction.editReply({
-                embeds: [createEmbed(chunks[0], true)]
+                embeds: [createEmbed(message, chunks[0], true)]
             });
 
             for (let i = 1; i < chunks.length; i++) {
                 await interaction.followUp({
-                    embeds: [createEmbed(chunks[i], false)],
+                    embeds: [createEmbed(message, chunks[i], false)],
                 });
             }
+
+            transcriptions.set(message.id, transcription.text);
         } catch (err) {
             console.error(err);
             return interaction.editReply({
