@@ -16,7 +16,7 @@ async function checkBattery(client) {
         return;
     }
 
-    if (Date.now() - lastSound >= 1 * 60) {
+    if (Date.now() - lastSound >= 90 * 1000) {
         lastSound = Date.now();
         playSound(status);
     }
