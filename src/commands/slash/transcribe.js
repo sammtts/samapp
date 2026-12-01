@@ -1,0 +1,116 @@
+const {
+    ContextMenuCommandBuilder,
+    ApplicationCommandType,
+    ApplicationIntegrationType,
+    InteractionContextType,
+    MessageFlags,
+    EmbedBuilder
+} = require('discord.js');
+const { ElevenLabsClient } = require('@elevenlabs/elevenlabs-js');
+
+require('dotenv').config();
+
+const Client = new ElevenLabsClient();
+
+function splitText(text, maxLength = 4096) {
+    if (text.length <= maxLength) return [text];
+
+    const chunks = [];
+    let remaining = text;
+
+    while (remaining.length > maxLength) {
+        let splitIndex = remaining.lastIndexOf('\n', maxLength);
+        if (splitIndex <= 0) splitIndex = remaining.lastIndexOf(' ', maxLength);
+        if (splitIndex <= 0) splitIndex = maxLength;
+
+        chunks.push(remaining.slice(0, splitIndex).trimEnd());
+        remaining = remaining.slice(splitIndex).trimStart();
+    }
+
+    if (remaining.length > 0) chunks.push(remaining);
+    return chunks;
+}
+
+module.exports = {
+    data: new ContextMenuCommandBuilder()
+        .setName('Transcribe Audio')
+        .setType(ApplicationCommandType.Message)
+        .setIntegrationTypes(
+            ApplicationIntegrationType.GuildInstall,
+            ApplicationIntegrationType.UserInstall
+        )
+        .setContexts(
+            InteractionContextType.Guild,
+            InteractionContextType.BotDM,
+            InteractionContextType.PrivateChannel
+        ),
+
+    async execute(interaction) {
+        const message = interaction.targetMessage;
+        const audioAttachments = message.attachments.filter((attachment) =>
+            attachment.contentType?.startsWith('audio/'));
+
+        if (audioAttachments.size === 0) {
+            return interaction.reply({
+                content: 'I couldn\'t find any voice messages on that message.',
+                flags: MessageFlags.Ephemeral
+            });
+        }
+
+        const audioAttachment = audioAttachments.first();
+
+        await interaction.deferReply({});
+
+        try {
+            const response = await fetch(audioAttachment.url);
+            if (!response.ok) throw new Error(`An error occurred. HTTP status: ${response.status}`);
+
+            const audioBlob = await response.blob();
+            const transcription = await Client.speechToText.convert({
+                file: audioBlob,
+                modelId: 'scribe_v3',
+                tagAudioEvents: true,
+                diarize: true
+            });
+
+            if (!transcription?.text) {
+                return interaction.editReply({
+                    content: 'I couldn\'t transcribe the voice message.',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            const chunks = splitText(transcription.text);
+            const createEmbed = (description, includeAuthor) => {
+                const embed = new EmbedBuilder()
+                    .setDescription(description)
+                    .setColor('Blurple');
+
+                if (includeAuthor) {
+                    embed.setAuthor({
+                        name: message.author.username,
+                        iconURL: message.author.displayAvatarURL(),
+                    });
+                }
+
+                return embed;
+            };
+
+            await interaction.editReply({
+                embeds: [createEmbed(chunks[0], true)]
+            });
+
+            for (let i = 1; i < chunks.length; i++) {
+                await interaction.followUp({
+                    embeds: [createEmbed(chunks[i], false)],
+                });
+            }
+        } catch (err) {
+            console.error(err);
+            return interaction.editReply({
+                content: 'I couldn\'t transcribe the audio file.',
+                flags: MessageFlags.Ephemeral
+            });
+        }
+    }
+}
