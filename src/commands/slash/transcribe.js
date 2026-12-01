@@ -7,10 +7,7 @@ const {
     EmbedBuilder
 } = require('discord.js');
 const { ElevenLabsClient } = require('@elevenlabs/elevenlabs-js');
-
 require('dotenv').config();
-
-const Client = new ElevenLabsClient();
 
 function splitText(text, maxLength = 4096) {
     if (text.length <= maxLength) return [text];
@@ -62,6 +59,8 @@ module.exports = {
         await interaction.deferReply({});
 
         try {
+            const Client = new ElevenLabsClient();
+
             const response = await fetch(audioAttachment.url);
             if (!response.ok) throw new Error(`An error occurred. HTTP status: ${response.status}`);
 
