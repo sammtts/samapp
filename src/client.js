@@ -2,6 +2,7 @@ const { Client, GatewayIntentBits, Partials, Collection } = require('discord.js'
 const eventHandler = require('./handlers/eventHandler');
 const commandHandler = require('./handlers/commandHandler');
 const sendCurrentSong = require('./features/radio/currentSong.js');
+const { checkBattery } = require('./features/battery/checkBattery.js');
 
 class Bot extends Client {
     constructor() {
@@ -26,10 +27,15 @@ class Bot extends Client {
     async init(token) {
         await commandHandler(this);
         await eventHandler(this);
-
         await this.login(token);
-        await sendCurrentSong(this);
-        setInterval(() => sendCurrentSong(this), 60 * 1000);
+
+        const radio = () => sendCurrentSong(this).catch(err => console.error(`[radio]`, err));
+        const battery = () => checkBattery(this).catch(err => console.error(`[battery]`, err));
+        
+        radio();
+        battery();
+        setInterval(radio, 60 * 1000);
+        setInterval(battery, 60 * 1000);
     }
 }
 
