@@ -2,10 +2,12 @@ const { execFile } = require('node:child_process')
 
 function playSound(type) {
     switch (type) {
-        case 'battery_charged':
+        case 'Charging':
+        case 'Full':
             execFile('mpg123', ['-q', '/usr/local/share/sounds/full_battery.mp3']);
             break;
-        case 'low_battery':
+        case 'Discharging':
+        case 'Not charging':
             execFile('mpg123', ['-q', '/usr/local/share/sounds/low_battery.mp3']);
             break;
         default:
