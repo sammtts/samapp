@@ -61,17 +61,20 @@ module.exports = {
 
     async execute(interaction) {
         const message = interaction.targetMessage;
-        const audioAttachments = message.attachments.filter((attachment) =>
-            attachment.contentType?.startsWith('audio/'));
-
-        if (audioAttachments.size === 0) {
+        if (!message.flags.has(MessageFlags.IsVoiceMessage)) {
             return interaction.reply({
-                content: 'I couldn\'t find any voice messages on that message.',
+                content: 'Attachment must be a voice message.',
                 flags: MessageFlags.Ephemeral
             });
         }
 
-        const audioAttachment = audioAttachments.first();
+        const audioAttachment = message.attachments.first();
+        if (audioAttachment.duration > 300) {
+            return interaction.reply({
+                content: 'Voice message can\'t be longer than 5 minutes.',
+                flags: MessageFlags.Ephemeral
+            });
+        }
 
         await interaction.deferReply({});
 
