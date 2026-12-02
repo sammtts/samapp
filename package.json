@@ -16,6 +16,7 @@
     "@google-cloud/translate": "^10.3.0",
     "discord.js": "^14.18.0",
     "dotenv": "^16.4.7",
-    "libsodium-wrappers": "^0.8.4"
+    "libsodium-wrappers": "^0.8.4",
+    "mongoose": "^9.13.1"
   }
 }
