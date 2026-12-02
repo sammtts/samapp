@@ -78,10 +78,10 @@ module.exports = {
 
         await interaction.deferReply({});
 
-        if (transcriptions.has(message.id)) {
+        if (transcriptions.has(audioAttachment.id)) {
             console.log('Se usó una transcripción en caché.');
 
-            const chunks = splitText(transcriptions.get(message.id));
+            const chunks = splitText(transcriptions.get(audioAttachment.id));
 
             await interaction.editReply({
                 embeds: [createEmbed(message, chunks[0], true)]
@@ -130,7 +130,7 @@ module.exports = {
                 });
             }
 
-            transcriptions.set(message.id, transcription.text);
+            transcriptions.set(audioAttachment.id, transcription.text);
         } catch (err) {
             console.error(err);
             return interaction.editReply({
