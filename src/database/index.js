@@ -2,7 +2,9 @@ const mongoose = require('mongoose');
 const dns = require('dns');
 require('dotenv').config();
 
-dns.setServers(['1.1.1.1', '8.8.8.8']); // for some reason, MongoDB won't connect from my house without Cloudflare DNS
+if (process.env.DNS_SERVERS) {
+    dns.setServers(process.env.DNS_SERVERS.split(',').map(s => s.trim()));
+}
 
 if (!process.env.MONGODB_URI) {
     console.error('MONGODB_URI is not defined on the enviroment variables.');

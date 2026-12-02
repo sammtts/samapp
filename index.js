@@ -22,6 +22,6 @@ require('./src/database/index.js')
         client.init(token);
     })
     .catch((err) => {
-        console.error('Bot couldn\'t start because MongoDB didn\'t connect.');
+        console.error('Bot couldn\'t start because MongoDB didn\'t connect.', err);
         process.exit(1);
     });
