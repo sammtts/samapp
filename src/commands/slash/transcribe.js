@@ -9,6 +9,8 @@ const {
 const { ElevenLabsClient } = require('@elevenlabs/elevenlabs-js');
 require('dotenv').config();
 
+const User = require('../../database/models/User.js');
+
 const transcriptions = new Map();
 
 function splitText(text, maxLength = 4096) {
@@ -43,6 +45,34 @@ function createEmbed(message, description, includeAuthor) {
     }
 
     return embed;
+}
+
+async function consumeUsage(userId) {
+  const period = new Date().toISOString().slice(0, 7);
+  const path = `usage.transcription`;
+
+  await User.updateOne(
+    { _id: userId },
+    { $setOnInsert: { createdAt: new Date() } },
+    { upsert: true }
+  );
+
+  await User.updateOne(
+    { _id: userId, [`${path}.period`]: { $ne: period } },
+    { $set: { [path]: { period, count: 0 } } }
+  );
+
+  const updated = await User.findOneAndUpdate(
+    { _id: userId, [`${path}.count`]: { $lte: 3 - 1 } },
+    { $inc: { [`${path}.count`]: 1 } },
+    { new: true }
+  ).lean();
+
+  return updated ? { ok: true, used: updated.usage['transcription'].count } : { ok: false };
+}
+
+async function refundUsage(userId) {
+  await User.updateOne({ _id: userId }, { $inc: { [`usage.transcription.count`]: -1 } });
 }
 
 module.exports = {
@@ -97,6 +127,13 @@ module.exports = {
         }
 
         try {
+            const result = await consumeUsage(interaction.user.id);
+
+            if (!result.ok) return interaction.editReply({
+                content: 'You\'ve reached your transcriptions monthly quota.',
+                flags: MessageFlags.Ephemeral
+            });
+
             console.log('Se llamó a ElevenLabs API.');
             const Client = new ElevenLabsClient();
 
@@ -133,6 +170,7 @@ module.exports = {
             transcriptions.set(audioAttachment.id, transcription.text);
         } catch (err) {
             console.error(err);
+            await refundUsage(interaction.user.id);
             return interaction.editReply({
                 content: 'I couldn\'t transcribe the audio file.',
                 flags: MessageFlags.Ephemeral
