@@ -17,4 +17,11 @@ if (!token) {
     process.exit(1);
 }
 
-client.init(token);
+require('./src/database/index.js')
+    .then(() => {
+        client.init(token);
+    })
+    .catch((err) => {
+        console.error('Bot couldn\'t start because MongoDB didn\'t connect.', err);
+        process.exit(1);
+    });
