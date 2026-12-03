@@ -69,11 +69,14 @@ async function consumeUsage(userId) {
     { new: true }
   ).lean();
 
-  return updated ? { ok: true, used: updated.usage['transcription'].count } : { ok: false };
+  return updated ? { ok: true, used: updated.usage['transcription'].count, per } : { ok: false };
 }
 
-async function refundUsage(userId) {
-  await User.updateOne({ _id: userId }, { $inc: { [`usage.transcription.count`]: -1 } });
+async function refundUsage(userId, period) {
+    await User.updateOne(
+        { _id: userId, 'usage.transcription.period': period, 'usage.transcription.count': { $gt: 0 } },
+        { $inc: { 'usage.transcription.count': -1 } }
+    )
 }
 
 module.exports = {
@@ -132,6 +135,8 @@ module.exports = {
             return;
         }
 
+        let consumedPeriod = null;
+        let converted = false;
         try {
             inFlight.set(audioAttachment.id);
             const result = await consumeUsage(interaction.user.id);
@@ -140,6 +145,7 @@ module.exports = {
                 content: 'You\'ve reached your transcriptions monthly quota.',
                 flags: MessageFlags.Ephemeral
             });
+            consumedPeriod = result.period;
 
             console.log('Se llamó a ElevenLabs API.');
             const Client = new ElevenLabsClient();
@@ -154,6 +160,7 @@ module.exports = {
                 tagAudioEvents: true,
                 diarize: true
             });
+            converted = true;
 
             if (!transcription?.text) {
                 return interaction.editReply({
@@ -161,6 +168,8 @@ module.exports = {
                     flags: MessageFlags.Ephemeral
                 });
             }
+
+            transcriptions.set(audioAttachment.id, transcription.text);
 
             const chunks = splitText(transcription.text);
 
@@ -173,11 +182,9 @@ module.exports = {
                     embeds: [createEmbed(message, chunks[i], false)],
                 });
             }
-
-            transcriptions.set(audioAttachment.id, transcription.text);
         } catch (err) {
             console.error(err);
-            await refundUsage(interaction.user.id);
+            if (consumedPeriod && !converted) await refundUsage(interaction.user.id, consumedPeriod);
             return interaction.editReply({
                 content: 'I couldn\'t transcribe the audio file.',
                 flags: MessageFlags.Ephemeral
