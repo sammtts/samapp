@@ -12,6 +12,7 @@ require('dotenv').config();
 const User = require('../../database/models/User.js');
 
 const transcriptions = new Map();
+const inFlight = new Map();
 
 function splitText(text, maxLength = 4096) {
     if (text.length <= maxLength) return [text];
@@ -106,6 +107,11 @@ module.exports = {
             });
         }
 
+        if (inFlight.has(audioAttachment.id)) return interaction.reply({
+            content: 'A transcription is running for that message. Please wait before trying to transcribe this message again.',
+            flags: MessageFlags.Ephemeral
+        });
+
         await interaction.deferReply({});
 
         if (transcriptions.has(audioAttachment.id)) {
@@ -127,6 +133,7 @@ module.exports = {
         }
 
         try {
+            inFlight.set(audioAttachment.id);
             const result = await consumeUsage(interaction.user.id);
 
             if (!result.ok) return interaction.editReply({
@@ -175,6 +182,8 @@ module.exports = {
                 content: 'I couldn\'t transcribe the audio file.',
                 flags: MessageFlags.Ephemeral
             });
+        } finally {
+            inFlight.delete(audioAttachment.id);
         }
     }
 }
