@@ -49,8 +49,8 @@ function createEmbed(message, description, includeAuthor) {
 }
 
 async function consumeUsage(userId) {
-  const period = new Date().toISOString().slice(0, 7);
-  const path = `usage.transcription`;
+  const path = 'usage.transcription';
+  const getPeriod = () => new Date().toISOString().slice(0, 7);
 
   await User.updateOne(
     { _id: userId },
@@ -58,18 +58,40 @@ async function consumeUsage(userId) {
     { upsert: true }
   );
 
-  await User.updateOne(
-    { _id: userId, [`${path}.period`]: { $ne: period } },
-    { $set: { [path]: { period, count: 0 } } }
-  );
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const period = getPeriod();
 
-  const updated = await User.findOneAndUpdate(
-    { _id: userId, [`${path}.count`]: { $lte: 3 - 1 } },
-    { $inc: { [`${path}.count`]: 1 } },
-    { new: true }
-  ).lean();
+    const updated = await User.findOneAndUpdate(
+      {
+        _id: userId,
+        $or: [
+          { [`${path}.period`]: { $exists: false } },
+          { [`${path}.period`]: { $lt: period } },
+          { [`${path}.period`]: period, [`${path}.count`]: { $lt: 3 } },
+        ],
+      },
+      [
+        {
+          $set: {
+            [`${path}.period`]: period,
+            [`${path}.count`]: {
+              $cond: [
+                { $eq: [`$${path}.period`, period] },
+                { $add: [`$${path}.count`, 1] },
+                1,
+              ],
+            },
+          },
+        },
+      ],
+      { new: true, updatePipeline: true }
+    ).lean();
 
-  return updated ? { ok: true, used: updated.usage['transcription'].count, period } : { ok: false };
+    if (updated) return { ok: true, used: updated.usage.transcription.count, period };
+    if (getPeriod() === period) break;
+  }
+
+  return { ok: false };
 }
 
 async function refundUsage(userId, period) {
