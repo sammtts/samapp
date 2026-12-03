@@ -16,32 +16,29 @@ async function checkBattery(client) {
         return;
     }
 
-    if (Date.now() - lastSound >= 90 * 1000) {
-        lastSound = Date.now();
-        playSound(charged ? 'charged' : 'low');
-    }
+    playSound(charged ? 'charged' : 'low');
 
     if (notified) return;
     notified = true;
     
     try {
-        const channel = client.channels.cache.get('1510533269970620426')
-            ?? await client.channels.fetch('1510533269970620426');
+        const channel = client.channels.cache.get('1577847128204771388')
+            ?? await client.channels.fetch('1577847128204771388');
 
         const embedBatteryCharged = new EmbedBuilder()
-            .setTitle('Batería cargada')
-            .setDescription(`Batería al ${percentage}%. Desconecta el cargador.`)
+            .setTitle('Full battery')
+            .setDescription(`Battery is at ${percentage}%. Unplug the charger.`)
             .setThumbnail('https://i.imgur.com/PzjUFsd.png')
             .setColor('Blurple');
 
         const embedBatteryLow = new EmbedBuilder()
-            .setTitle('Batería descargada')
-            .setDescription(`Batería al ${percentage}%. Conecta el cargador.`)
+            .setTitle('Low battery')
+            .setDescription(`Battery is at ${percentage}%. Plug in the charger.`)
             .setThumbnail('https://i.imgur.com/Rs2Zoal.png')
             .setColor('Blurple');
 
         await channel.send({
-            content: '<@&1442024994543767653>',
+            content: '<@1328121476804640911>',
             embeds: [charged ? embedBatteryCharged : embedBatteryLow]
         });
     } catch (err) {
