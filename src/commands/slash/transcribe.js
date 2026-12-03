@@ -69,7 +69,7 @@ async function consumeUsage(userId) {
     { new: true }
   ).lean();
 
-  return updated ? { ok: true, used: updated.usage['transcription'].count, per } : { ok: false };
+  return updated ? { ok: true, used: updated.usage['transcription'].count, period } : { ok: false };
 }
 
 async function refundUsage(userId, period) {
